@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WinBox Syahadat - NOC PT Nada Freedom Indonesia</title>
+    <style>
+        /* =========================================
+           1. RESET & BASIC STYLES
+           ========================================= */
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0; padding: 0;
+            background-color: #316ac5; /* Windows Classic Blue */
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 11px;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* =========================================
+           2. LOGIN OVERLAY (MODIFIKASI SYAHADAT)
+           ========================================= */
+        #login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            backdrop-filter: blur(5px);
+            transition: opacity 1s ease;
+        }
+
+        .login-box {
+            background: #ece9d8;
+            width: 350px;
+            padding: 15px; border-radius: 3px;
+            border: 2px outset #fff;
+            box-shadow: 5px 5px 20px rgba(0,0,0,0.5);
+            font-family: 'Tahoma', sans-serif;
+            position: relative; /* Penting untuk tombol lari */
+        }
+
+        .login-header {
+            font-size: 12px; font-weight: bold; color: #000;
+            margin-bottom: 15px; display: flex; align-items: center; gap: 5px;
+        }
+
+        .login-row {
+            display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center;
+            font-size: 11px;
+        }
+        
+        .login-label { width: 90px; text-align: right; margin-right: 10px; color: #000; }
+        
+        /* Input Password diubah jadi text biasa dan bold agar terbaca */
+        .login-input { flex: 1; padding: 3px; border: 2px inset #ccc; font-family: monospace; background: #fff; font-weight:bold; color:#333; }
+
+        /* AREA TOMBOL */
+        .button-area {
+            margin-top: 15px;
+            height: 30px; /* Space untuk tombol */
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .win-btn {
+            background: #ece9d8; color: #000; border: 2px outset #fff;
+            padding: 4px 15px; cursor: pointer; font-size: 11px; min-width: 70px;
+        }
+        .win-btn:active { border-style: inset; }
+
+        /* Tombol Exit yang akan lari */
+        #btn-cancel {
+            transition: top 0.1s, left 0.1s; /* Gerakan cepat */
+            position: relative;
+        }
+
+        /* =========================================
+           3. WINBOX MAIN INTERFACE (LIGHT MODE)
+           ========================================= */
+        .winbox {
+            width: 1100px; height: 700px;
+            background-color: #ece9d8;
+            border: 2px outset #fff;
+            display: flex; flex-direction: column;
+            box-shadow: 2px 2px 15px rgba(0,0,0,0.3);
+            opacity: 0; transition: opacity 1s ease;
+        }
+
+        .title-bar {
+            background: linear-gradient(to right, #0058ee, #3a93ff);
+            padding: 4px 8px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .title-text { color: #fff; font-weight: bold; font-size: 11px; text-shadow: 1px 1px #000; }
+        
+        .toolbar { padding: 4px; background: #ece9d8; border-bottom: 1px solid #aaa; display: flex; gap: 10px; }
+        .main-body { display: flex; flex: 1; overflow: hidden; border-top: 1px solid #fff; }
+        .sidebar { width: 160px; background: #fff; border-right: 1px solid #aaa; display: flex; flex-direction: column; padding-top: 5px; }
+        .menu-item { padding: 4px 10px; cursor: pointer; } .menu-item:hover { background: #316ac5; color: white; }
+        
+        .workspace { flex: 1; background: #fff; display: flex; flex-direction: column; }
+        .terminal-content {
+            flex: 1; padding: 15px; font-family: 'Consolas', monospace; font-size: 13px;
+            color: #000; background: #fff; border: 2px inset #ccc; overflow: auto;
+            line-height: 1.5; /* Jarak antar baris agak renggang */
+        }
+        .ascii-art { font-weight: bold; white-space: pre; font-size: 11px; line-height: 1.1; margin-bottom: 15px; }
+        .status-bar { background: #ece9d8; padding: 3px 10px; display: flex; justify-content: space-between; border-top: 1px solid #fff; font-size: 10px; }
+
+        /* Animation Styles */
+        .cursor { display: inline-block; width: 8px; height: 15px; background: #000; animation: blink 1s infinite; vertical-align: middle; }
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        /* Pesan Box */
+        .msg-box { border: 1px dashed #999; background: #f9f9f9; padding: 15px; margin: 15px 0; color: #333; }
+        .msg-part { opacity: 0; transition: opacity 1s; } /* Efek muncul pelan */
+        .msg-visible { opacity: 1; }
+        
+        .success { color: #008000; font-weight: bold; }
+
+        /* Mobile Responsive */
+        @media screen and (max-width: 768px) {
+            body { background: #fff; }
+            .winbox { width: 100%; height: 100%; border: none; }
+            .sidebar, .window-controls { display: none; }
+            .login-box { width: 90%; }
+            .ascii-art { font-size: 8px; }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bgm" loop>
+        <source src="ramadhan.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="login-overlay">
+        <div class="login-box" id="box-login">
+            <div class="login-header">
+                <img src="https://mikrotik.com/favicon.ico" width="14"> 
+                Connect To Ramadhan
+            </div>
+            
+            <div class="login-row">
+                <div class="login-label">Connect To:</div>
+                <input type="text" class="login-input" value="SYAHADAT (Jalan Kebenaran)" readonly>
+            </div>
+            <div class="login-row">
+                <div class="login-label">Login:</div>
+                <input type="text" class="login-input" value="Hamba Allah" readonly>
+            </div>
+            <div class="login-row">
+                <div class="login-label">Password:</div>
+                <input type="text" class="login-input" value="Ashadualla Ilahailallah" readonly>
+            </div>
+
+            <div class="button-area">
+                <button class="win-btn" onclick="startSystem()">Connect</button>
+                <button class="win-btn" id="btn-cancel">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="winbox" id="main-interface">
+        <div class="title-bar">
+            <div class="title-text">noc.nfi@SYAHADAT (MEKKAH) - WinBox v7.15</div>
+            <div style="color:#fff; font-size:10px;">✕</div>
+        </div>
+
+        <div class="toolbar">
+            <span>Add</span> <span>Remove</span> <span>Enable</span> <span>Disable</span>
+        </div>
+
+        <div class="main-body">
+            <div class="sidebar">
+                <div class="menu-item">⚡ Quick Set</div>
+                <div class="menu-item">🔌 Interfaces</div>
+                <div class="menu-item">📝 Log</div>
+                <div class="menu-item active">💻 New Terminal</div>
+            </div>
+
+            <div class="workspace">
+                <div class="terminal-content" id="terminal">
+                    <div class="ascii-art">
+NNN    NN   OOOOOO    CCCCC           NNN    NN   FFFFFFFF   III
+NNNN   NN  OOO  OOO  CCC  CC          NNNN   NN   FFFFFFFF   III
+NN NN  NN  OOO  OOO  CCC        ---   NN NN  NN   FFF        III
+NN  NN NN  OOO  OOO  CCC              NN  NN NN   FFFFFF     III
+NN   NNNN  OOO  OOO  CCC  CC          NN   NNNN   FFF        III
+NN    NNN   OOOOOO    CCCCC           NN    NNN   FFF        III
+                    </div>
+                    <div>MikroTik RouterOS 7.15.3 (c) 1999-2026</div>
+                    <br>
+                    <div><span style="color:blue; font-weight:bold;">[noc.nfi@MEKKAH] ></span> <span id="typing-text"></span><span class="cursor"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-bar">
+            <div>admin@syahadat</div>
+            <div>CPU: 1% | Uptime: Forever</div>
+        </div>
+    </div>
+
+    <script>
+        const audio = document.getElementById('bgm');
+        const overlay = document.getElementById('login-overlay');
+        const winbox = document.getElementById('main-interface');
+        const btnCancel = document.getElementById('btn-cancel');
+        const terminal = document.getElementById('terminal');
+        const typingElement = document.getElementById('typing-text');
+
+        // --- 1. LOGIKA TOMBOL CANCEL LARI-LARI ---
+        function moveButton() {
+            const x = Math.random() * (window.innerWidth - 100);
+            const y = Math.random() * (window.innerHeight - 50);
+            
+            btnCancel.style.position = 'fixed';
+            btnCancel.style.left = `${x}px`;
+            btnCancel.style.top = `${y}px`;
+        }
+
+        btnCancel.addEventListener('mouseover', moveButton);
+        btnCancel.addEventListener('touchstart', (e) => { e.preventDefault(); moveButton(); });
+        btnCancel.addEventListener('click', (e) => { e.preventDefault(); moveButton(); });
+
+        // --- 2. FUNGSI UTAMA (ASYNC/AWAIT untuk Durasi 1 Menit) ---
+        
+        // Helper untuk jeda waktu (Sleep)
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        function startSystem() {
+            audio.volume = 0.8;
+            audio.play().catch(e => console.log("Audio play failed", e));
+
+            overlay.style.opacity = '0';
+            setTimeout(async () => {
+                overlay.style.display = 'none';
+                winbox.style.opacity = '1';
+                
+                // Jalankan Skenario 1 Menit
+                await runScenario();
+
+            }, 800);
+        }
+
+        // --- 3. SKENARIO SCRIPT (TOTAL ~60 Detik) ---
+        async function runScenario() {
+            const command = "/system script run INITIATE_RAMADAN_PROTOCOL";
+            
+            // A. Mengetik Command (Pelan ~4 detik)
+            for (let i = 0; i < command.length; i++) {
+                typingElement.innerHTML += command.charAt(i);
+                await sleep(100); 
+            }
+            
+            await sleep(500);
+            document.querySelector('.cursor').style.display = 'none'; // Sembunyikan kursor baris 1
+
+            // Helper untuk cetak log
+            const printLog = (html) => {
+                terminal.insertAdjacentHTML('beforeend', `<div style="margin-top:5px;">${html}</div>`);
+                terminal.scrollTop = terminal.scrollHeight;
+            };
+
+            // B. Proses Loading System (Total ~15-20 Detik)
+            await sleep(1000);
+            printLog('Loading module <span style="color:blue; font-weight:bold;">taubat_nasuha</span>... [ <span class="success">OK</span> ]');
+            
+            await sleep(1000); // Jeda 5 detik
+            printLog('Checking connection to <span style="color:blue; font-weight:bold;">Allah SWT</span>... [ <span class="success">ESTABLISHED</span> ]');
+            
+            await sleep(1000); // Jeda 5 detik
+            printLog('Flushing <span style="color:red;">dosa_cache</span>... [ <span class="success">CLEANED</span> ]');
+
+            await sleep(1000); // Jeda 5 detik
+            printLog('Verifying <span style="color:blue; font-weight:bold;">ikhlas_protocol</span>... [ <span class="success">ACTIVE</span> ]');
+
+            // C. Menampilkan Pesan Ucapan (Total ~30-35 Detik sisa)
+            await sleep(2000);
+            
+            // Buat container pesan
+            const msgBoxHTML = `
+                <div class="msg-box">
+                    <div style="text-align:center; border-bottom:1px dashed #ccc; padding-bottom:10px; margin-bottom:10px;">
+                        <strong>:: SYSTEM NOTIFICATION - BROADCAST ::</strong>
+                    </div>
+                    <div id="msg-content"></div>
+                </div>
+            `;
+            terminal.insertAdjacentHTML('beforeend', msgBoxHTML);
+            terminal.scrollTop = terminal.scrollHeight;
+
+            const msgContent = document.getElementById('msg-content');
+            const appendMsg = (html) => {
+                msgContent.insertAdjacentHTML('beforeend', `<div class="msg-part msg-visible" style="margin-bottom:10px;">${html}</div>`);
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+
+            // Paragraf 1
+            await sleep(1000);
+            appendMsg(`<p>Kepada rekan-rekan <b> PT Nada Freedom Indonesia</b>,</p>`);
+            
+            await sleep(2000);
+            appendMsg(`<p>Tidak ada tombol <b>Cancel</b> untuk beribadah, dan tidak ada jalan <b>Exit</b> dari pengawasan-Nya.</p>`);
+
+            // Paragraf 2
+            await sleep(2000); // Beri waktu baca dan dengar musik
+            appendMsg(`<p>Satu-satunya opsi adalah <b>Connect</b> (Terhubung) dengan Sang Pencipta.</p>`);
+
+            await sleep(3000);
+            appendMsg(`<p>Jadikan bulan ini momentum untuk <i>Troubleshoot</i> hati, pastikan <i>Uptime</i> iman 100%, dan hindari <i>Downtime</i> akibat kelalaian.</p>`);
+
+            // Footer (Ending)
+            await sleep(1000);
+            appendMsg(`
+                <br>
+                <div style="text-align:center;">
+                    <span style="font-size:14px; color:#008000; font-weight:bold;">🌙 MARHABAN YA RAMADAN 1447 H 🌙</span><br>
+                    <span style="font-style:italic;">Mohon Maaf Lahir & Batin</span><br>
+                    <br>
+                    <strong>[ NOC TEAM ]</strong>
+                </div>
+            `);
+
+            // Prompt Akhir
+            await sleep(3000);
+            printLog('<br><div><span style="color:blue; font-weight:bold;">[noc.nfi@MEKKAH] ></span> <span class="cursor" style="display:inline-block;"></span></div>');
+        }
+    </script>
+</body>
+</html>
